@@ -1,0 +1,274 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// ENUMS
+// ============================================
+
+enum GlobalRole {
+  SUPERADMIN
+  USER
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum CompanyStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum CompanyRole {
+  OWNER
+  ADMIN
+  EDITOR
+  VIEWER
+}
+
+enum WidgetStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  SCHEDULED
+  EXPIRED
+  ARCHIVED
+}
+
+enum WidgetType {
+  ANNOUNCEMENT_BAR
+  POPUP_MODAL
+  SLIDE_IN
+  FLOATING_BUTTON
+  BANNER
+  NOTIFICATION
+}
+
+enum WidgetPosition {
+  TOP
+  BOTTOM
+  TOP_LEFT
+  TOP_RIGHT
+  BOTTOM_LEFT
+  BOTTOM_RIGHT
+  CENTER
+}
+
+// ============================================
+// USER & AUTH
+// ============================================
+
+model User {
+  id            String     @id @default(cuid())
+  email         String     @unique
+  emailVerified DateTime?
+  passwordHash  String?
+  name          String?
+  image         String?
+  globalRole    GlobalRole @default(USER)
+  status        UserStatus @default(ACTIVE)
+
+  memberships    CompanyMember[]
+  createdWidgets Widget[]        @relation("CreatedBy")
+  updatedWidgets Widget[]        @relation("UpdatedBy")
+  accounts       Account[]
+  sessions       Session[]
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  lastLoginAt DateTime?
+
+  @@index([email])
+  @@index([globalRole])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ============================================
+// COMPANY
+// ============================================
+
+model Company {
+  id      String  @id @default(cuid())
+  name    String
+  slug    String  @unique
+  logo    String?
+  website String?
+
+  status CompanyStatus @default(ACTIVE)
+
+  members   CompanyMember[]
+  widgets   Widget[]
+  domains   AllowedDomain[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([slug])
+}
+
+model CompanyMember {
+  id        String      @id @default(cuid())
+  userId    String
+  companyId String
+  role      CompanyRole @default(VIEWER)
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  invitedAt   DateTime  @default(now())
+  acceptedAt  DateTime?
+  inviteToken String?   @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, companyId])
+  @@index([companyId])
+  @@index([userId])
+}
+
+model AllowedDomain {
+  id        String  @id @default(cuid())
+  companyId String
+  domain    String
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([companyId, domain])
+  @@index([domain])
+}
+
+// ============================================
+// WIDGET
+// ============================================
+
+model Widget {
+  id        String @id @default(cuid())
+  publicKey String @unique @default(cuid())
+  companyId String
+
+  name   String
+  type   WidgetType   @default(ANNOUNCEMENT_BAR)
+  status WidgetStatus @default(DRAFT)
+
+  // Content (JSON)
+  content Json
+  // {
+  //   "headline": "...",
+  //   "body": "...",
+  //   "ctaText": "Learn More",
+  //   "ctaUrl": "https://...",
+  //   "image": "..."
+  // }
+
+  // Styling (JSON)
+  style Json?
+  // {
+  //   "backgroundColor": "#3B82F6",
+  //   "textColor": "#FFFFFF",
+  //   "borderRadius": "8px"
+  // }
+
+  position WidgetPosition @default(TOP)
+
+  // Scheduling
+  startAt  DateTime?
+  endAt    DateTime?
+  timezone String    @default("UTC")
+
+  // Display Rules (JSON)
+  displayRules Json?
+  // {
+  //   "devices": { "mobile": true, "desktop": true },
+  //   "frequency": "always",
+  //   "delay": 0
+  // }
+
+  dismissible     Boolean @default(true)
+  autoHideSeconds Int?
+
+  company     Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdById String
+  createdBy   User    @relation("CreatedBy", fields: [createdById], references: [id])
+  updatedById String?
+  updatedBy   User?   @relation("UpdatedBy", fields: [updatedById], references: [id])
+
+  analytics WidgetAnalytics[]
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  publishedAt DateTime?
+
+  @@index([publicKey])
+  @@index([companyId])
+  @@index([status])
+}
+
+// ============================================
+// ANALYTICS
+// ============================================
+
+model WidgetAnalytics {
+  id       String @id @default(cuid())
+  widgetId String
+
+  eventType String // impression, click, dismiss, cta_click
+  date      DateTime @db.Date
+  hour      Int?
+  count     Int      @default(1)
+
+  country String?
+  device  String?
+  browser String?
+
+  widget Widget @relation(fields: [widgetId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([widgetId, eventType, date, hour, country, device])
+  @@index([widgetId])
+  @@index([date])
+}
