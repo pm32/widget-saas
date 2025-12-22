@@ -54,12 +54,26 @@ enum WidgetType {
 enum WidgetPosition {
   TOP
   BOTTOM
+
   TOP_LEFT
   TOP_RIGHT
+
   BOTTOM_LEFT
   BOTTOM_RIGHT
+
+  LEFT_CENTER
+  RIGHT_CENTER
+
   CENTER
+  CENTER_LEFT
+  CENTER_RIGHT
+
+  FLOATING_TOP
+  FLOATING_BOTTOM
+  FLOATING_CENTER
+  
 }
+
 
 // ============================================
 // USER & AUTH

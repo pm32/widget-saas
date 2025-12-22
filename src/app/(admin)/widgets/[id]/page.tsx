@@ -1,7 +1,7 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { useParams, useRouter } from "next/navigation"
+import React, { useEffect, useState } from "react"
+import { useRouter } from "next/navigation"
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -10,7 +10,21 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { useAuth } from "@/hooks/use-auth"
 
-type PositionOption = "TOP" | "BOTTOM" | "BOTTOM_RIGHT"
+type PositionOption =
+  | "TOP"
+  | "BOTTOM"
+  | "BOTTOM_RIGHT"
+  | "TOP_LEFT"
+  | "TOP_RIGHT"
+  | "BOTTOM_LEFT"
+  | "LEFT_CENTER"
+  | "RIGHT_CENTER"
+  | "CENTER"
+  | "CENTER_LEFT"
+  | "CENTER_RIGHT"
+  | "FLOATING_TOP"
+  | "FLOATING_BOTTOM"
+  | "FLOATING_CENTER"
 
 interface WidgetDraft {
   companyId: string
@@ -37,7 +51,9 @@ function DemoWidgetPreview({ widget }: { widget: WidgetDraft }) {
     >
       <div>
         <div className="font-semibold">{widget.name || "Website announcement"}</div>
-        <div className="text-xs opacity-90">{widget.text1 || "Highlight your latest offer here."}</div>
+        <div className="text-xs opacity-90">
+          {widget.text1 || "Highlight your latest offer here."}
+        </div>
       </div>
       <button
         className="rounded-full bg-white/10 px-3 py-1 text-xs font-medium backdrop-blur hover:bg-white/20"
@@ -63,12 +79,6 @@ function DemoWidgetPreview({ widget }: { widget: WidgetDraft }) {
       <div className="text-[11px] opacity-75 mb-3">
         {widget.text2 || "Use this area for a bit more detail."}
       </div>
-      <button
-        className="inline-flex items-center rounded-full bg-white/10 px-3 py-1 text-[11px] font-medium backdrop-blur hover:bg-white/20"
-        type="button"
-      >
-        {ctaLabel}
-      </button>
     </div>
   )
 
@@ -94,33 +104,71 @@ function DemoWidgetPreview({ widget }: { widget: WidgetDraft }) {
           <div className="h-3 w-9/12 rounded bg-gray-100" />
         </div>
 
+        {/* Banner positions */}
         {widget.position === "TOP" && (
           <div className="absolute left-0 right-0 top-0 z-20">{banner}</div>
         )}
-
         {widget.position === "BOTTOM" && (
           <div className="absolute bottom-0 left-0 right-0 z-20">{banner}</div>
         )}
 
+        {/* Floating (card) positions */}
         {widget.position === "BOTTOM_RIGHT" && (
           <div className="absolute bottom-4 right-4 z-20">{floating}</div>
+        )}
+
+        {widget.position === "TOP_LEFT" && (
+          <div className="absolute top-4 left-4 z-20">{floating}</div>
+        )}
+        {widget.position === "TOP_RIGHT" && (
+          <div className="absolute top-4 right-4 z-20">{floating}</div>
+        )}
+        {widget.position === "BOTTOM_LEFT" && (
+          <div className="absolute bottom-4 left-4 z-20">{floating}</div>
+        )}
+
+        {widget.position === "LEFT_CENTER" && (
+          <div className="absolute left-4 top-1/2 -translate-y-1/2 z-20">{floating}</div>
+        )}
+        {widget.position === "RIGHT_CENTER" && (
+          <div className="absolute right-4 top-1/2 -translate-y-1/2 z-20">{floating}</div>
+        )}
+
+        {widget.position === "CENTER" && (
+          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-20">
+            {floating}
+          </div>
+        )}
+
+        {widget.position === "FLOATING_TOP" && (
+          <div className="absolute left-1/2 top-6 -translate-x-1/2 z-20">{floating}</div>
+        )}
+        {widget.position === "FLOATING_BOTTOM" && (
+          <div className="absolute left-1/2 bottom-6 -translate-x-1/2 z-20">{floating}</div>
+        )}
+        {widget.position === "FLOATING_CENTER" && (
+          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-20">
+            {floating}
+          </div>
         )}
       </div>
     </div>
   )
 }
 
-export default function WidgetDetailsPage() {
+export default function WidgetDetailsPage({
+  params,
+}: {
+  params: Promise<{ id: string }>
+}) {
+  const { id: widgetId } = React.use(params)
   const { isAuthenticated, isLoading } = useAuth()
-  const params = useParams<{ id: string }>()
   const router = useRouter()
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
   const [draft, setDraft] = useState<WidgetDraft | null>(null)
-
-  const widgetId = params?.id as string | undefined
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
@@ -129,8 +177,6 @@ export default function WidgetDetailsPage() {
   }, [isAuthenticated, isLoading, router])
 
   useEffect(() => {
-    if (!widgetId) return
-
     let cancelled = false
 
     async function loadWidget() {
@@ -151,7 +197,7 @@ export default function WidgetDetailsPage() {
             text2: w.text2 || "",
             text3: w.text3 || "",
             durationSeconds: w.durationSeconds || 0,
-            position: (w.position as PositionOption) || "TOP",
+            position: ((w.position as PositionOption) || "TOP") as PositionOption,
             backgroundColor: w.backgroundColor || "#3B82F6",
             textColor: w.textColor || "#FFFFFF",
           })
@@ -179,7 +225,7 @@ export default function WidgetDetailsPage() {
   }
 
   async function handleSave() {
-    if (!draft || !widgetId) return
+    if (!draft) return
     setSaving(true)
     setError("")
 
@@ -204,7 +250,7 @@ export default function WidgetDetailsPage() {
     }
   }
 
-  if (isLoading || loading || !draft || !widgetId) {
+  if (isLoading || loading || !draft) {
     return <div>Loading widget...</div>
   }
 
@@ -273,19 +319,17 @@ export default function WidgetDetailsPage() {
                     min={0}
                     value={draft.durationSeconds}
                     onChange={(e) =>
-                      handleFieldChange(
-                        "durationSeconds",
-                        Number(e.target.value) || 0,
-                      )
+                      handleFieldChange("durationSeconds", Number(e.target.value) || 0)
                     }
                     disabled={saving}
                   />
                 </div>
+
                 <div className="space-y-2">
                   <Label htmlFor="position">Position</Label>
                   <select
                     id="position"
-                    className="block w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="block w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm"
                     value={draft.position}
                     onChange={(e) =>
                       handleFieldChange("position", e.target.value as PositionOption)
@@ -295,8 +339,24 @@ export default function WidgetDetailsPage() {
                     <option value="TOP">Top bar</option>
                     <option value="BOTTOM">Bottom bar</option>
                     <option value="BOTTOM_RIGHT">Bottom right card</option>
+
+                    <option value="TOP_LEFT">Top Left</option>
+                    <option value="TOP_RIGHT">Top Right</option>
+                    <option value="BOTTOM_LEFT">Bottom Left</option>
+
+                    <option value="LEFT_CENTER">Left Center</option>
+                    <option value="RIGHT_CENTER">Right Center</option>
+
+                    <option value="CENTER">Center</option>
+                    <option value="CENTER_LEFT">Center Left</option>
+                    <option value="CENTER_RIGHT">Center Right</option>
+
+                    <option value="FLOATING_TOP">Floating Top</option>
+                    <option value="FLOATING_BOTTOM">Floating Bottom</option>
+                    <option value="FLOATING_CENTER">Floating Center</option>
                   </select>
                 </div>
+
                 <div className="space-y-2">
                   <Label>Colors</Label>
                   <div className="flex items-center gap-3">
@@ -312,15 +372,14 @@ export default function WidgetDetailsPage() {
                         disabled={saving}
                       />
                     </div>
+
                     <div className="flex items-center gap-1 text-xs">
                       <span>Text</span>
                       <Input
                         type="color"
                         className="h-8 w-10 cursor-pointer p-0"
                         value={draft.textColor}
-                        onChange={(e) =>
-                          handleFieldChange("textColor", e.target.value)
-                        }
+                        onChange={(e) => handleFieldChange("textColor", e.target.value)}
                         disabled={saving}
                       />
                     </div>
@@ -353,4 +412,3 @@ export default function WidgetDetailsPage() {
     </Card>
   )
 }
-
